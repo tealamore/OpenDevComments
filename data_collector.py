@@ -1,49 +1,59 @@
 import json
 from urllib.parse import urlencode
 from urllib.request import urlopen
+import time
 
 uri = 'https://review.opendev.org'
 xssi_prefix = ")]}'"
 
+def retry_request(url, retries=3):
+    if retries < 1:
+        raise ValueError("Retries must be at least 1")
+    
+    for attempt in range(retries):
+        try:
+            with urlopen(url) as resp:
+                resp_data = resp.read().decode('utf-8')
+                
+                if resp_data.startswith(xssi_prefix):
+                    resp_data = resp_data[len(xssi_prefix):]
+
+                return json.loads(resp_data)
+        except Exception:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2 ** attempt) 
+
+    raise RuntimeError("Retry loop ended without a response")
+
 def get_changes():
     get_changes_path = '/changes/'
     get_changes_params = {
-        'q': 'status:merged AND mergedbefore:"2026-11-30 23:59:59.999" AND mergedafter:"2026-11-01"',
-        'n': 100,
+        'q': 'status:closed AND before:"2026-11-30 23:59:59.999" AND after:"2026-11-01"',
+        'n': 500,
         'S': 0,
-        # 'o': 'MESSAGES'
     }
     more_changes = True
 
     while more_changes:
+        print(f"Fetching changes starting from index {get_changes_params['S']}...")
         data = urlencode(get_changes_params)
-        with urlopen(uri + get_changes_path + '?' + data) as resp:
-            resp_data = resp.read().decode('utf-8')
-            
-            if resp_data.startswith(xssi_prefix):
-                resp_data = resp_data[len(xssi_prefix):]
+        changes = retry_request(uri + get_changes_path + '?' + data)
 
-            changes = json.loads(resp_data)
-            more_changes = (len(changes) > 0 and changes[len(changes)-1]['_more_changes'] and changes[len(changes)-1]['_more_changes'] == False)
-            if not more_changes:
-                more_changes = False
-            else:
-                get_changes_params['S'] += len(changes)
+        for change in changes:
+            yield change
 
-            for change in changes:
-                yield change
+        more_changes = (len(changes) > 0 and '_more_changes' in changes[-1] and changes[-1]['_more_changes'] == True)
+        if not more_changes:
+            more_changes = False
+        else:
+            get_changes_params['S'] += len(changes)
 
 
 def get_change_comments(change_id):
     get_change_comments_path = f'/changes/{change_id}/comments'
 
-    with urlopen(uri + get_change_comments_path) as resp:
-        resp_data = resp.read().decode('utf-8')
-                    
-        if resp_data.startswith(xssi_prefix):
-            resp_data = resp_data[len(xssi_prefix):]
-
-        return json.loads(resp_data)
+    return retry_request(uri + get_change_comments_path)
 
 def tshirt_size(change):
     # Based on this discussion in https://issues.gerritcodereview.com/issues/40007892
@@ -66,21 +76,13 @@ def tshirt_size(change):
 
 def map_change(change):
     return {
-        'triplet_id': change['triplet_id'],
-        'subject': change['subject'],
-        'owner': change['owner']['_account_id'],
-        'project': change['project'],
-        'insertions': change['insertions'],
-        'deletions': change['deletions'],
+        **change,
         'tshirt_size': tshirt_size(change)
     }
 
 def map_comment(comment, file, owner):
     return {
-        'id': comment['id'],
-        'author': comment['author']['_account_id'],
-        'message': comment['message'],
-        'unresolved': comment['unresolved'],
+        **comment,
         'file': file,
         'is_owner': True if owner == comment['author']['_account_id'] else False
     }
