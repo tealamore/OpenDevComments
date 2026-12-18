@@ -1,6 +1,6 @@
 ## Summary
 
-foo
+In this report, we investigate potential causes of the different amounts of comments left on change requests. We propose 3 hypotheses. Hypothesis 1 theorizes there is a positive relationship between change request size and the number of comments. We found there is a weak positive correlation between the two variables. Hypothesis 2 and 3 remain relatively untested and need further work to prove or disprove. 
 
 ## Dataset 
 
