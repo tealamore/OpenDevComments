@@ -31,7 +31,7 @@ def get_changes():
     get_changes_params = {
         'q': 'status:closed AND before:"2026-11-30 23:59:59.999" AND after:"2026-11-01"',
         'n': 500,
-        'S': 0,
+        'S': 0
     }
     more_changes = True
 

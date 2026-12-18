@@ -2,11 +2,15 @@ import json
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-import numpy as np
 import pandas as pd
 
 with open('data.json', 'r', encoding='utf-8') as f:
     data = json.load(f)
+
+BOT_IDS = {22348}  # Zuul
+for datum in data.values():
+    datum['comments'] = [c for c in datum['comments']
+                         if c['author']['_account_id'] not in BOT_IDS]
 
 def histogram_tshirt_sizes(data):
     tshirt_sizes = [datum['data']['tshirt_size'] for datum in data.values()]
@@ -25,6 +29,7 @@ def barplot_average_comments_by_tshirt_size(data):
     {
         'id': change_id,
         'tshirt_size': datum['data']['tshirt_size'],
+        'modification': datum['data']['deletions'] + datum['data']['insertions'],
         'comment_count': len(datum['comments']),
     }
     for change_id, datum in data.items()])
@@ -36,6 +41,8 @@ def barplot_average_comments_by_tshirt_size(data):
     plt.ylabel('Average Number of Comments')
     plt.title('Average Number of Comments by T-Shirt Size') 
     plt.savefig('figures/tshirt_sizes_barplot.png')
+
+    print(df['modification'].corr(df['comment_count'], method='spearman'))
 
 def histogram_number_of_comments(data):
     number_of_comments = [len(datum['comments']) for datum in data.values()]
@@ -79,9 +86,11 @@ def comments_by_commenter(data):
         comments = datum['comments']
         for comment in comments:
             commenter = comment['author']['_account_id']
+            
             key = (change_id, commenter)
             if key not in commenter_data:
                 commenter_data[key] = 0
+            
             commenter_data[key] += 1
 
     df = pd.DataFrame(
@@ -105,6 +114,7 @@ def correlation_analysis(data):
         'comment_count': len(datum['comments']),
         'insertions': datum['data']['insertions'],
         'deletions': datum['data']['deletions'],
+        'modification': datum['data']['deletions'] + datum['data']['insertions'],
         'revision_number': datum['data']['current_revision_number'],
         'commenter_count': len(set(comment['author']['_account_id'] for comment in datum['comments'])),
     }
