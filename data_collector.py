@@ -75,13 +75,14 @@ def map_change(change):
         'tshirt_size': tshirt_size(change)
     }
 
-def map_comment(comment, file):
+def map_comment(comment, file, owner):
     return {
         'id': comment['id'],
         'author': comment['author']['_account_id'],
         'message': comment['message'],
         'unresolved': comment['unresolved'],
-        'file': file
+        'file': file,
+        'is_owner': True if owner == comment['author']['_account_id'] else False
     }
 
 if __name__ == '__main__':
@@ -93,7 +94,7 @@ if __name__ == '__main__':
         comments = get_change_comments(change_id)
         for comment_file, comments in comments.items():
             for comment in comments:
-                data[change_id]['comments'].append(map_comment(comment, comment_file))
+                data[change_id]['comments'].append(map_comment(comment, comment_file, change['owner']['_account_id']))
 
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(data, f, indent=4)
